@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Gennchi Expense</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:0 20px 48px;background:#f3f5f9;color:#111827;
+  font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,-apple-system,sans-serif}
+header{max-width:1400px;margin:0 auto;padding:30px 0 16px}
+h1{margin:0;font-size:24px;letter-spacing:.4px}
+.sub{margin:8px 0 0;color:#6b7280;font-size:13px;line-height:1.6}
+main{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.panel{background:#fff;border-radius:14px;padding:18px 20px;box-shadow:0 4px 16px rgba(17,24,39,.06)}
+.panel h2{font-size:15px;margin:0 0 14px;color:#374151;display:flex;align-items:center;gap:8px;font-weight:600}
+.badge{font-size:11px;background:#eef2ff;color:#4f46e5;padding:2px 8px;border-radius:20px;font-weight:500}
+.badge[hidden]{display:none}
+
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.field{display:flex;flex-direction:column;gap:6px;flex:1 1 190px;min-width:0}
+.field.date{flex:0 0 170px}
+.field.grow{flex:1 1 320px}
+.field label{font-size:12px;color:#6b7280}
+input{font:inherit;font-size:14px;padding:9px 11px;border:1px solid #d8dee9;border-radius:9px;
+  background:#fff;color:#111827;width:100%}
+input:focus{outline:none;border-color:#5B8FF9;box-shadow:0 0 0 3px rgba(91,143,249,.15)}
+input::placeholder{color:#b6bec9}
+.hint{font-size:11px;color:#2563eb;min-height:14px;line-height:1.4}
+.hint.error{color:#dc2626}
+
+.amount-input{display:flex;gap:6px}
+.amount-input input{flex:1;min-width:0}
+.amount-input select{font:inherit;font-size:13px;padding:9px 4px;border:1px solid #d8dee9;
+  border-radius:9px;background:#fff;color:#111827;width:72px;cursor:pointer;text-align:center}
+.amount-input select:focus{outline:none;border-color:#5B8FF9;box-shadow:0 0 0 3px rgba(91,143,249,.15)}
+
+.form-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  flex-wrap:wrap;margin-top:6px;padding-top:14px;border-top:1px solid #eef0f4}
+.total-preview{font-size:13px;color:#6b7280}
+.total-preview strong{font-size:20px;color:#111827;font-variant-numeric:tabular-nums;margin-left:4px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.rate-row{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;color:#6b7280;flex-wrap:wrap}
+.rate-row input{width:110px;padding:6px 9px;font-size:13px}
+.rate-status{font-size:12px;color:#2563eb;word-break:break-all;line-height:1.5}
+.rate-status.error{color:#dc2626}
+.shared-row{justify-content:space-between;border-top:1px solid #eef0f4;padding-top:12px;margin-top:12px}
+
+button{font:inherit;font-size:13px;padding:8px 14px;border-radius:9px;border:1px solid #d8dee9;
+  background:#fff;color:#374151;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{background:#f3f6fb}
+button.primary{background:#5B8FF9;border-color:#5B8FF9;color:#fff}
+button.primary:hover{background:#4a7fe8}
+button[hidden]{display:none}
+
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;table-layout:auto}
+th,td{padding:8px 8px;border-bottom:1px solid #eef0f4;text-align:left;vertical-align:top;word-break:break-word}
+th{color:#6b7280;font-weight:600;font-size:12px;white-space:nowrap}
+td.name{white-space:normal;min-width:150px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.strong{font-weight:700}
+td.ops{text-align:right;white-space:nowrap}
+td.ops button{padding:4px 10px;font-size:12px}
+td.ops button.del-btn{color:#dc2626;border-color:#fecaca}
+td.ops button.del-btn:hover{background:#fef2f2}
+td.ops button.del-btn.pending{background:#dc2626;border-color:#dc2626;color:#fff}
+td.ops button.del-btn.pending:hover{background:#b91c1c}
+tr:hover td{background:#f9fafb}
+.empty{color:#9ca3af;font-size:13px;padding:28px 0;text-align:center;margin:0}
+.stat-line{font-size:12px;color:#6b7280;margin:0 0 10px}
+
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,10px);
+  background:#111827;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;
+  box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;
+  transition:opacity .2s,transform .2s;z-index:1000;max-width:90vw;
+  word-break:break-all;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Gennchi Expense</h1>
+  <p class="sub">
+    填好一条记录后点「添加记录」即可。城市与会场联动：选择城市后，会场下拉只显示该城市的会场；
+    城市留空时显示全部。演出名称、艺人、城市、会场支持从历史记录下拉选择，
+    HTML 底部 <code>&lt;datalist&gt;</code> 里写好的 <code>&lt;option&gt;</code> 也会作为候选。
+    点击输入框右侧下拉箭头可查看全部候选；配置云端后，任何人在此处提交的选项都会同步到共享选项池。
+    门票 / 谷子 / 交通 / 饮食默认货币为 <b>JPY</b>，机票 / 住宿默认 <b>RMB</b>，均可手动切换；
+    选 JPY 时按当日汇率折算成人民币。选择日期后会自动获取当日日元汇率；
+    花费记录保存在浏览器本地（localStorage），不会上传。
+  </p>
+</header>
+
+<main>
+
+  <section class="panel">
+    <h2>新增记录 <span class="badge" id="editBadge" hidden>编辑中</span></h2>
+
+    <div id="form">
+      <div class="row">
+        <div class="field date">
+          <label for="date">日期 *</label>
+          <input type="date" id="date">
+        </div>
+        <div class="field grow">
+          <label for="name">演出名称 *</label>
+          <input id="name" list="dl-name" placeholder="Roselia ASIA TOUR「Neuweltfahrt」">
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="artist">艺人</label>
+          <input id="artist" list="dl-artist" placeholder="Roselia">
+        </div>
+        <div class="field">
+          <label for="city">城市</label>
+          <input id="city" list="dl-city" placeholder="点击下拉选择或直接输入">
+        </div>
+        <div class="field">
+          <label for="venue">会场</label>
+          <input id="venue" list="dl-venue" placeholder="有明アリーナ">
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="ticket">门票</label>
+          <div class="amount-input">
+            <input id="ticket" placeholder="0">
+            <select id="ticketCur" aria-label="门票货币">
+              <option value="JPY" selected>JPY</option>
+              <option value="RMB">RMB</option>
+            </select>
+          </div>
+          <div class="hint" id="hint-ticket"></div>
+        </div>
+        <div class="field">
+          <label for="flight">机票</label>
+          <div class="amount-input">
+            <input id="flight" placeholder="0">
+            <select id="flightCur" aria-label="机票货币">
+              <option value="RMB" selected>RMB</option>
+              <option value="JPY">JPY</option>
+            </select>
+          </div>
+          <div class="hint" id="hint-flight"></div>
+        </div>
+        <div class="field">
+          <label for="hotel">住宿</label>
+          <div class="amount-input">
+            <input id="hotel" placeholder="0">
+            <select id="hotelCur" aria-label="住宿货币">
+              <option value="RMB" selected>RMB</option>
+              <option value="JPY">JPY</option>
+            </select>
+          </div>
+          <div class="hint" id="hint-hotel"></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="goods">谷子</label>
+          <div class="amount-input">
+            <input id="goods" placeholder="0">
+            <select id="goodsCur" aria-label="谷子货币">
+              <option value="JPY" selected>JPY</option>
+              <option value="RMB">RMB</option>
+            </select>
+          </div>
+          <div class="hint" id="hint-goods"></div>
+        </div>
+        <div class="field">
+          <label for="transport">交通</label>
+          <div class="amount-input">
+            <input id="transport" placeholder="0">
+            <select id="transportCur" aria-label="交通货币">
+              <option value="JPY" selected>JPY</option>
+              <option value="RMB">RMB</option>
+            </select>
+          </div>
+          <div class="hint" id="hint-transport"></div>
+        </div>
+        <div class="field">
+          <label for="food">饮食</label>
+          <div class="amount-input">
+            <input id="food" placeholder="0">
+            <select id="foodCur" aria-label="饮食货币">
+              <option value="JPY" selected>JPY</option>
+              <option value="RMB">RMB</option>
+            </select>
+          </div>
+          <div class="hint" id="hint-food"></div>
+        </div>
+      </div>
+
+      <div class="form-footer">
+        <div class="total-preview">本次合计 <strong id="totalPreview">￥0.00</strong></div>
+        <div class="actions">
+          <button type="button" class="primary" id="submitBtn">添加记录</button>
+          <button type="button" id="cancelEditBtn" hidden>取消编辑</button>
+          <button type="button" id="resetBtn">清空表单</button>
+        </div>
+      </div>
+
+      <div class="rate-row">
+        <label for="rateInput">日元汇率：1 JPY =</label>
+        <input type="number" id="rateInput" step="0.0001" min="0.0001">
+        <span>CNY</span>
+        <span id="rateStatus" class="rate-status"></span>
+      </div>
+
+      <div class="rate-row shared-row">
+        <span class="rate-status" id="sharedStatus">共享选项：本地模式（未配置云端）</span>
+        <button type="button" id="refreshSharedBtn" hidden>刷新共享选项</button>
+      </div>
+    </div>
+
+    <!-- ↓↓↓ 下拉选项：直接编辑下面的 <option> 即可增删候选 ↓↓↓
+         会场的 data-city 用来声明它属于哪个城市；城市为空时显示全部会场 -->
+    <datalist id="dl-name"></datalist>
+
+    <datalist id="dl-artist">
+      <option value="Roselia"></option>
+      <option value="工藤晴香"></option>
+      <option value="反田葉月"></option>
+      <option value="青木陽菜"></option>
+      <option value="岡田夢以"></option>
+    </datalist>
+
+    <datalist id="dl-city">
+      <option value="东京"></option>
+      <option value="大阪"></option>
+      <option value="福冈"></option>
+      <option value="名古屋"></option>
+      <option value="仙台"></option>
+      <option value="冲绳"></option>
+      <option value="香港"></option>
+    </datalist>
+
+    <datalist id="dl-venue">
+      <option value="日本武道館" data-city="东京"></option>
+      <option value="幕張メッセ" data-city="东京"></option>
+      <option value="横浜アリーナ" data-city="东京"></option>
+      <option value="東京ドーム" data-city="东京"></option>
+      <option value="有明アリーナ" data-city="东京"></option>
+
+      <option value="大阪城ホール" data-city="大阪"></option>
+      <option value="京セラドーム大阪" data-city="大阪"></option>
+
+      <option value="日本ガイシホール" data-city="名古屋"></option>
+      <option value="名古屋国際会議場" data-city="名古屋"></option>
+
+      <option value="マリンメッセ福岡" data-city="福冈"></option>
+      <option value="福岡PayPayドーム" data-city="福冈"></option>
+
+      <option value="ゼビオアリーナ仙台" data-city="仙台"></option>
+      <option value="セキスイハイムスーパーアリーナ" data-city="仙台"></option>
+
+      <option value="沖縄コンベンションセンター" data-city="冲绳"></option>
+
+      <option value="香港体育館" data-city="香港"></option>
+      <option value="AsiaWorld-Expo" data-city="香港"></option>
+    </datalist>
+    <!-- ↑↑↑ 下拉选项区域结束 ↑↑↑ -->
+  </section>
+
+  <section class="panel">
+    <h2>本次录入的记录</h2>
+    <p class="stat-line" id="statLine"></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>日期</th><th>演出</th><th>艺人</th><th>会场</th><th>城市</th>
+            <th class="num">门票</th><th class="num">机票</th><th class="num">住宿</th>
+            <th class="num">谷子</th><th class="num">交通</th><th class="num">饮食</th>
+            <th class="num">合计</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  // ==================================================================
+  // 云端共享选项配置（留空则完全使用本地模式）
+  // ==================================================================
+  var SUPABASE_URL = 'https://ypivdzfizxzvadnelmer.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_ZJtniIKAJoDuqodR49-eLQ_LN98TnuF';
+  var OPTIONS_TABLE = 'options';
+  var SHARED_POLL_MS = 60000;  // 自动刷新间隔（毫秒）；设为 0 关闭
+
+  var SHARED_CACHE_KEY = 'live_expense_shared_options_v1';
+  var BOOTSTRAP_KEY    = 'live_expense_bootstrap_v1';
+
+  // ------------------------------------------------------------------
+  // 安全存储
+  // ------------------------------------------------------------------
+  function safeGet(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function safeSet(key, val) {
+    try { localStorage.setItem(key, val); return true; } catch (e) { return false; }
+  }
+
+  var DEFAULT_RATE = 0.048;
+  var STORE_KEY = 'live_expense_records_v1';
+  var RATE_KEY  = 'live_expense_jpy_rate_v1';
+
+  var AMOUNT_RE = /^(?:(cny|rmb|元|人民币|jpy|yen|円|日元|¥))?\s*(\d+(?:\.\d+)?)\s*(?:(cny|rmb|元|人民币|jpy|yen|円|日元|¥))?$/i;
+
+  var rate = Number(safeGet(RATE_KEY)) || DEFAULT_RATE;
+  var records = loadRecords();
+  var editingId = null;
+  var rateFetchToken = 0;
+
+  // 共享选项内存缓存：[{category, value, city}]
+  var sharedOptions = [];
+  var sharedConnected = false;
+  var sharedLoading = false;
+  var sharedLastError = '';
+
+  var MONEY_FIELDS = [
+    { key: 'ticket',    curId: 'ticketCur',    defaultCur: 'JPY' },
+    { key: 'flight',    curId: 'flightCur',    defaultCur: 'RMB' },
+    { key: 'hotel',     curId: 'hotelCur',     defaultCur: 'RMB' },
+    { key: 'goods',     curId: 'goodsCur',     defaultCur: 'JPY' },
+    { key: 'transport', curId: 'transportCur', defaultCur: 'JPY' },
+    { key: 'food',      curId: 'foodCur',      defaultCur: 'JPY' }
+  ];
+
+  var DATALIST_IDS = ['dl-name', 'dl-artist', 'dl-venue', 'dl-city'];
+  var DATALIST_INPUT_IDS = ['name', 'artist', 'city', 'venue'];
+  var STATIC_OPTIONS = {};
+
+  // 下拉框“临时清空以展示全部候选”的备份状态
+  var datalistSnapshot = {};
+
+  var pendingDeleteId = null;
+  var pendingDeleteTimer = null;
+
+  // ------------------------------------------------------------------
+  // 工具
+  // ------------------------------------------------------------------
+  function $(id) { return document.getElementById(id); }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function round2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+  function roundRate(n) { return Math.round((Number(n) || 0) * 10000) / 10000; }
+
+  function fmtMoney(v) {
+    var n = Number(v) || 0;
+    var neg = n < 0;
+    var parts = Math.abs(n).toFixed(2).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + '￥' + parts[0] + '.' + parts[1];
+  }
+
+  function todayStr() {
+    var d = new Date();
+    function p(n) { return String(n).padStart(2, '0'); }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  function totalOf(r) {
+    return round2(
+      (r.ticket || 0) + (r.flight || 0) + (r.hotel || 0) +
+      (r.goods || 0) + (r.transport || 0) + (r.food || 0)
+    );
+  }
+
+  function isJpyUnit(u) {
+    u = String(u || '').toLowerCase();
+    return u === 'jpy' || u === 'yen' || u === '円' || u === '日元';
+  }
+
+  function parseAmountInput(text, currency, jpyRate) {
+    var cleaned = String(text == null ? '' : text)
+      .normalize('NFKC').replace(/,/g, '').trim();
+    if (!cleaned) return 0;
+
+    var m = AMOUNT_RE.exec(cleaned);
+    if (!m) throw new Error('无法识别，请输入数字');
+
+    var value = parseFloat(m[2]);
+    if (!isFinite(value) || value < 0) throw new Error('金额必须 ≥ 0');
+
+    var unit = (m[3] || m[1] || '').toLowerCase();
+    if (!unit) unit = String(currency || 'RMB').toLowerCase();
+
+    if (isJpyUnit(unit)) value = value * jpyRate;
+    return round2(value);
+  }
+
+  // ------------------------------------------------------------------
+  // Toast
+  // ------------------------------------------------------------------
+  var toastEl = null;
+  var toastTimer = null;
+  function showToast(msg) {
+    if (!toastEl) {
+      toastEl = document.createElement('div');
+      toastEl.className = 'toast';
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.remove('show');
+    }, 3000);
+  }
+
+  // ------------------------------------------------------------------
+  // 下拉框展示全部候选：点击箭头时临时清空，失焦未选择则恢复
+  // ------------------------------------------------------------------
+  function isNearArrow(el, e) {
+    if (!el || !e || typeof e.clientX !== 'number' || e.clientX === 0) return false;
+    var rect = el.getBoundingClientRect();
+    if (!rect) return false;
+    return (rect.right - e.clientX) <= 28;
+  }
+
+  function clearForDatalist(id) {
+    var el = $(id);
+    if (!el) return;
+    if (!el.value.trim()) return;
+    if (datalistSnapshot[id] && datalistSnapshot[id].pending) return;
+    datalistSnapshot[id] = { value: el.value, pending: true };
+    el.value = '';
+  }
+
+  function restorePendingDatalist(id) {
+    var snap = datalistSnapshot[id];
+    var el = $(id);
+    if (!el) { datalistSnapshot[id] = null; return; }
+    if (snap && snap.pending && el.value.trim() === '') {
+      el.value = snap.value;
+      if (id === 'city') refreshDatalists();
+    }
+    datalistSnapshot[id] = null;
+  }
+
+  function restoreAllPendingDatalists() {
+    DATALIST_INPUT_IDS.forEach(restorePendingDatalist);
+  }
+
+  function bindDatalistShowAll(id) {
+    var el = $(id);
+    if (!el) return;
+
+    el.addEventListener('mousedown', function (e) {
+      if (e.button !== 0) return;
+      if (isNearArrow(el, e)) clearForDatalist(id);
+    });
+
+    el.addEventListener('click', function (e) {
+      if (!isNearArrow(el, e)) return;
+      if (el.value.trim() !== '') {
+        clearForDatalist(id);
+        if (typeof el.showPicker === 'function') {
+          try { el.showPicker(); } catch (err) {}
+        }
+      }
+    });
+
+    el.addEventListener('input', function () {
+      if (datalistSnapshot[id]) datalistSnapshot[id].pending = false;
+    });
+    el.addEventListener('change', function () {
+      if (datalistSnapshot[id]) datalistSnapshot[id].pending = false;
+    });
+
+    el.addEventListener('blur', function () {
+      restorePendingDatalist(id);
+    });
+
+    el.addEventListener('keydown', function (e) {
+      if (e.altKey && (e.key === 'ArrowDown' || e.key === 'Down')) {
+        clearForDatalist(id);
+      }
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        if (datalistSnapshot[id] && datalistSnapshot[id].pending) {
+          datalistSnapshot[id].pending = false;
+        }
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // 云端共享选项：读写 / 缓存 / 状态
+  // ------------------------------------------------------------------
+  function cloudEnabled() {
+    return !!(SUPABASE_URL && SUPABASE_KEY);
+  }
+
+  async function fetchSharedOptions() {
+    if (!cloudEnabled()) return { data: null, error: '未配置云端' };
+    try {
+      var url = SUPABASE_URL + '/rest/v1/' + OPTIONS_TABLE +
+        '?select=category,value,city&order=category,value';
+      var res = await fetch(url, {
+        headers: { apikey: SUPABASE_KEY }
+      });
+      var text = '';
+      try { text = await res.text(); } catch (e2) {}
+      if (!res.ok) {
+        return {
+          data: null,
+          error: 'HTTP ' + res.status + (text ? ' · ' + text.slice(0, 200) : '')
+        };
+      }
+      var arr;
+      try { arr = JSON.parse(text); }
+      catch (pe) { return { data: null, error: 'JSON 解析失败：' + pe.message }; }
+      return { data: Array.isArray(arr) ? arr : [], error: null };
+    } catch (e) {
+      return {
+        data: null,
+        error: '网络/CORS 错误：' + (e && e.message ? e.message : String(e))
+      };
+    }
+  }
+
+  async function addSharedOption(category, value, city) {
+    if (!cloudEnabled()) return;
+    value = String(value == null ? '' : value).trim();
+    if (!value) return;
+    try {
+      await fetch(SUPABASE_URL + '/rest/v1/' + OPTIONS_TABLE, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=ignore-duplicates'
+        },
+        body: JSON.stringify({
+          category: category,
+          value: value,
+          city: city || ''
+        })
+      });
+    } catch (e) {
+      // 静默失败
+    }
+  }
+
+  function saveSharedOptionsCache(arr) {
+    try { localStorage.setItem(SHARED_CACHE_KEY, JSON.stringify(arr)); } catch (e) {}
+  }
+
+  function loadSharedOptionsCache() {
+    var raw = safeGet(SHARED_CACHE_KEY);
+    if (!raw) return [];
+    try {
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  async function loadSharedOptions() {
+    if (!cloudEnabled()) return;
+    if (sharedLoading) return;
+    sharedLoading = true;
+    try {
+      var result = await fetchSharedOptions();
+      if (result && result.data) {
+        sharedOptions = result.data;
+        sharedConnected = true;
+        sharedLastError = '';
+        saveSharedOptionsCache(sharedOptions);
+        refreshDatalists();
+      } else {
+        sharedConnected = false;
+        sharedLastError = (result && result.error) || '未知错误';
+        if (window.console && console.warn) {
+          console.warn('[共享选项] 加载失败：', sharedLastError);
+        }
+      }
+    } finally {
+      sharedLoading = false;
+      updateSharedStatus();
+    }
+  }
+
+  function updateSharedStatus() {
+    var el = $('sharedStatus');
+    if (!el) return;
+    if (!cloudEnabled()) {
+      el.textContent = '共享选项：本地模式（未配置云端）';
+      el.classList.remove('error');
+      el.title = '';
+      return;
+    }
+    if (sharedConnected) {
+      el.textContent = '共享选项：已连接 · ' + sharedOptions.length + ' 条';
+      el.classList.remove('error');
+      el.title = '';
+    } else if (sharedOptions.length > 0) {
+      el.textContent = '共享选项：离线缓存 · ' + sharedOptions.length + ' 条' +
+        (sharedLastError ? '（' + sharedLastError + '）' : '');
+      el.classList.add('error');
+      el.title = sharedLastError || '';
+    } else {
+      el.textContent = '共享选项：连接失败' + (sharedLastError ? '（' + sharedLastError + '）' : '');
+      el.classList.add('error');
+      el.title = sharedLastError || '';
+    }
+  }
+
+  function syncRecordOptions(rec) {
+    if (!cloudEnabled()) return;
+    var tasks = [];
+    if (rec.name)   tasks.push(addSharedOption('name',   rec.name,   ''));
+    if (rec.artist) tasks.push(addSharedOption('artist', rec.artist, ''));
+    if (rec.city)   tasks.push(addSharedOption('city',   rec.city,   ''));
+    if (rec.venue)  tasks.push(addSharedOption('venue',  rec.venue,  rec.city || ''));
+    if (!tasks.length) return;
+    Promise.all(tasks).then(function () {
+      loadSharedOptions();
+    }).catch(function () {});
+  }
+
+  async function bootstrapLocalOptionsToCloud() {
+    if (!cloudEnabled()) return;
+    if (safeGet(BOOTSTRAP_KEY) === '1') return;
+    if (!records.length) { safeSet(BOOTSTRAP_KEY, '1'); return; }
+    var tasks = [];
+    records.forEach(function (r) {
+      if (r.name)   tasks.push(addSharedOption('name',   r.name,   ''));
+      if (r.artist) tasks.push(addSharedOption('artist', r.artist, ''));
+      if (r.city)   tasks.push(addSharedOption('city',   r.city,   ''));
+      if (r.venue)  tasks.push(addSharedOption('venue',  r.venue,  r.city || ''));
+    });
+    if (tasks.length) {
+      await Promise.all(tasks);
+      safeSet(BOOTSTRAP_KEY, '1');
+      loadSharedOptions();
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 按日期获取汇率（Frankfurter）
+  // ------------------------------------------------------------------
+  async function fetchRateForDate(dateStr) {
+    if (!dateStr) return null;
+    try {
+      var url = 'https://api.frankfurter.dev/v2/rate/cny/jpy?date=' + encodeURIComponent(dateStr);
+      var resp = await fetch(url);
+      if (!resp.ok) return null;
+      var data = await resp.json();
+      if (data && typeof data.rate === 'number' && data.rate > 0) {
+        return roundRate(1 / data.rate);
+      }
+    } catch (e) {
+      // 静默回退
+    }
+    return null;
+  }
+
+  async function applyRateForDate(dateStr) {
+    var status = $('rateStatus');
+    if (!dateStr) return;
+
+    var token = ++rateFetchToken;
+    if (status) {
+      status.textContent = '正在获取 ' + dateStr + ' 汇率…';
+      status.classList.remove('error');
+    }
+
+    var fetched = await fetchRateForDate(dateStr);
+    if (token !== rateFetchToken) return;
+
+    if (fetched) {
+      rate = fetched;
+      $('rateInput').value = rate;
+      safeSet(RATE_KEY, String(rate));
+      updateTotalPreview();
+      if (status) {
+        status.textContent = '已按 ' + dateStr + ' 更新（1 JPY = ' + rate + ' CNY）';
+      }
+    } else if (status) {
+      status.textContent = '未能获取 ' + dateStr + ' 汇率，沿用当前值';
+      status.classList.add('error');
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 记录存储
+  // ------------------------------------------------------------------
+  function loadRecords() {
+    var raw = safeGet(STORE_KEY);
+    if (!raw) return [];
+    try {
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function saveRecords() {
+    return safeSet(STORE_KEY, JSON.stringify(records));
+  }
+
+  function nextId() {
+    var max = 0;
+    records.forEach(function (r) { if (r.id > max) max = r.id; });
+    return max + 1;
+  }
+
+  function sortedRecords() {
+    return records.slice().sort(function (a, b) {
+      return String(a.date).localeCompare(String(b.date)) || (a.id - b.id);
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // 下拉候选：HTML 静态 + 本地历史 + 云端共享
+  // ------------------------------------------------------------------
+  function captureStaticOptions() {
+    DATALIST_IDS.forEach(function (id) {
+      var dl = $(id);
+      var arr = [];
+      if (dl) {
+        Array.prototype.forEach.call(dl.querySelectorAll('option'), function (o) {
+          var v = String(o.value || o.textContent || '').trim();
+          if (v) {
+            arr.push({
+              value: v,
+              city: String(o.dataset.city || '').trim()
+            });
+          }
+        });
+      }
+      STATIC_OPTIONS[id] = arr;
+    });
+  }
+
+  function collectValues(field) {
+    var counts = {};
+    records.forEach(function (r) {
+      var v = String(r[field] || '').trim();
+      if (v) counts[v] = (counts[v] || 0) + 1;
+    });
+    return Object.keys(counts).sort(function (a, b) {
+      return (counts[b] - counts[a]) || a.localeCompare(b, 'zh-CN');
+    });
+  }
+
+  function collectVenuesByCity(city) {
+    var counts = {};
+    records.forEach(function (r) {
+      var v = String(r.venue || '').trim();
+      var c = String(r.city || '').trim();
+      if (!v) return;
+      if (city && c !== city) return;
+      counts[v] = (counts[v] || 0) + 1;
+    });
+    return Object.keys(counts).sort(function (a, b) {
+      return (counts[b] - counts[a]) || a.localeCompare(b, 'zh-CN');
+    });
+  }
+
+  function mergeValues() {
+    var merged = [];
+    var seen = {};
+    function add(v) {
+      v = String(v == null ? '' : v).trim();
+      if (!v || seen[v]) return;
+      seen[v] = true;
+      merged.push(v);
+    }
+    for (var i = 0; i < arguments.length; i++) {
+      var arr = arguments[i];
+      if (!arr) continue;
+      for (var j = 0; j < arr.length; j++) add(arr[j]);
+    }
+    return merged.slice(0, 100);
+  }
+
+  function fillDatalist(id, values) {
+    var dl = $(id);
+    if (!dl) return;
+    var frag = document.createDocumentFragment();
+    (values || []).forEach(function (v) {
+      var opt = document.createElement('option');
+      opt.value = v;
+      frag.appendChild(opt);
+    });
+    dl.innerHTML = '';
+    dl.appendChild(frag);
+  }
+
+  function sharedValuesByCategory(category, city) {
+    var out = [];
+    for (var i = 0; i < sharedOptions.length; i++) {
+      var o = sharedOptions[i];
+      if (!o || o.category !== category) continue;
+      if (category === 'venue' && city && o.city && o.city !== city) continue;
+      out.push(o.value);
+    }
+    return out;
+  }
+
+  function staticValuesOf(datalistId, city) {
+    var arr = STATIC_OPTIONS[datalistId] || [];
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var x = arr[i];
+      if (datalistId === 'dl-venue' && city && x.city !== city) continue;
+      out.push(x.value);
+    }
+    return out;
+  }
+
+  function refreshDatalists() {
+    var city = $('city').value.trim();
+
+    fillDatalist('dl-name', mergeValues(
+      collectValues('name'),
+      sharedValuesByCategory('name'),
+      staticValuesOf('dl-name')
+    ));
+
+    fillDatalist('dl-artist', mergeValues(
+      collectValues('artist'),
+      sharedValuesByCategory('artist'),
+      staticValuesOf('dl-artist')
+    ));
+
+    fillDatalist('dl-city', mergeValues(
+      collectValues('city'),
+      sharedValuesByCategory('city'),
+      staticValuesOf('dl-city')
+    ));
+
+    fillDatalist('dl-venue', mergeValues(
+      collectVenuesByCity(city),
+      sharedValuesByCategory('venue', city),
+      staticValuesOf('dl-venue', city)
+    ));
+  }
+
+  // ------------------------------------------------------------------
+  // 金额实时提示
+  // ------------------------------------------------------------------
+  function updateTotalPreview() {
+    var total = 0;
+    MONEY_FIELDS.forEach(function (f) {
+      var input = $(f.key);
+      var curSel = $(f.curId);
+      var hint = $('hint-' + f.key);
+      if (!input || !hint) return;
+
+      var raw = input.value.trim();
+      if (!raw) {
+        hint.textContent = '';
+        hint.classList.remove('error');
+        return;
+      }
+      try {
+        var cur = curSel ? curSel.value : f.defaultCur;
+        var v = parseAmountInput(raw, cur, rate);
+        hint.textContent = '= ' + fmtMoney(v);
+        hint.classList.remove('error');
+        total += v;
+      } catch (err) {
+        hint.textContent = err.message;
+        hint.classList.add('error');
+      }
+    });
+    var el = $('totalPreview');
+    if (el) el.textContent = fmtMoney(total);
+  }
+
+  // ------------------------------------------------------------------
+  // 删除确认状态
+  // ------------------------------------------------------------------
+  function resetPendingDelete() {
+    if (pendingDeleteId != null) {
+      var b = document.querySelector('button.del-btn[data-id="' + pendingDeleteId + '"]');
+      if (b) {
+        b.textContent = '删除';
+        b.classList.remove('pending');
+      }
+    }
+    pendingDeleteId = null;
+    if (pendingDeleteTimer) {
+      clearTimeout(pendingDeleteTimer);
+      pendingDeleteTimer = null;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 列表渲染
+  // ------------------------------------------------------------------
+  function render() {
+    resetPendingDelete();
+
+    var tbody = $('tbody');
+    if (!tbody) return;
+
+    var list = sortedRecords();
+
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="13" class="empty">还没有记录，先在上面添加一条吧</td></tr>';
+    } else {
+      tbody.innerHTML = list.map(function (r) {
+        return '<tr>' +
+          '<td>' + esc(r.date) + '</td>' +
+          '<td class="name">' + esc(r.name) + '</td>' +
+          '<td>' + esc(r.artist || '-') + '</td>' +
+          '<td>' + esc(r.venue || '-') + '</td>' +
+          '<td>' + esc(r.city || '-') + '</td>' +
+          '<td class="num">' + fmtMoney(r.ticket) + '</td>' +
+          '<td class="num">' + fmtMoney(r.flight) + '</td>' +
+          '<td class="num">' + fmtMoney(r.hotel) + '</td>' +
+          '<td class="num">' + fmtMoney(r.goods) + '</td>' +
+          '<td class="num">' + fmtMoney(r.transport) + '</td>' +
+          '<td class="num">' + fmtMoney(r.food) + '</td>' +
+          '<td class="num strong">' + fmtMoney(totalOf(r)) + '</td>' +
+          '<td class="ops">' +
+            '<button type="button" data-act="edit" data-id="' + r.id + '">编辑</button> ' +
+            '<button type="button" class="del-btn" data-act="del" data-id="' + r.id + '">删除</button>' +
+          '</td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    var sum = list.reduce(function (a, r) { return a + totalOf(r); }, 0);
+    var stat = $('statLine');
+    if (stat) {
+      stat.textContent = list.length
+        ? '共 ' + list.length + ' 场 · 合计 ' + fmtMoney(sum)
+        : '';
+    }
+
+    refreshDatalists();
+  }
+
+  // ------------------------------------------------------------------
+  // 表单操作
+  // ------------------------------------------------------------------
+  function clearForm() {
+    var ids = ['name', 'artist', 'venue', 'city'];
+    MONEY_FIELDS.forEach(function (f) { ids.push(f.key); });
+    ids.forEach(function (id) {
+      var el = $(id);
+      if (el) el.value = '';
+    });
+    MONEY_FIELDS.forEach(function (f) {
+      var sel = $(f.curId);
+      if (sel) sel.value = f.defaultCur;
+    });
+    var d = $('date');
+    if (d) d.value = todayStr();
+    datalistSnapshot = {};
+    updateTotalPreview();
+  }
+
+  function exitEditMode() {
+    editingId = null;
+    $('submitBtn').textContent = '添加记录';
+    $('cancelEditBtn').hidden = true;
+    $('editBadge').hidden = true;
+    $('editBadge').textContent = '编辑中';
+    clearForm();
+  }
+
+  function startEdit(id) {
+    var r = null;
+    for (var i = 0; i < records.length; i++) {
+      if (records[i].id === id) { r = records[i]; break; }
+    }
+    if (!r) return;
+
+    editingId = id;
+    datalistSnapshot = {};
+    $('date').value = r.date || todayStr();
+    $('name').value = r.name || '';
+    $('artist').value = r.artist || '';
+    $('city').value = r.city || '';
+    $('venue').value = r.venue || '';
+
+    MONEY_FIELDS.forEach(function (f) {
+      var input = $(f.key);
+      var sel = $(f.curId);
+      var val = r[f.key];
+      var rawKey = f.key + 'Raw';
+      input.value = r[rawKey] || (val ? String(val) : '');
+      if (sel) {
+        var cur = r[f.key + 'Cur'];
+        sel.value = (cur === 'JPY' || cur === 'RMB') ? cur : f.defaultCur;
+      }
+    });
+
+    $('submitBtn').textContent = '保存修改';
+    $('cancelEditBtn').hidden = false;
+    $('editBadge').hidden = false;
+    $('editBadge').textContent = '编辑中 #' + id;
+
+    updateTotalPreview();
+    refreshDatalists();
+    $('form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('name').focus();
+  }
+
+  function deleteRecord(id, btn) {
+    if (pendingDeleteId === id) {
+      if (pendingDeleteTimer) { clearTimeout(pendingDeleteTimer); pendingDeleteTimer = null; }
+      pendingDeleteId = null;
+
+      records = records.filter(function (r) { return r.id !== id; });
+      saveRecords();
+      if (editingId === id) exitEditMode();
+      render();
+      showToast('已删除 #' + id);
+      return;
+    }
+
+    resetPendingDelete();
+    pendingDeleteId = id;
+    if (btn) {
+      btn.textContent = '确认删除';
+      btn.classList.add('pending');
+    }
+    pendingDeleteTimer = setTimeout(function () {
+      if (pendingDeleteId === id) resetPendingDelete();
+    }, 3000);
+  }
+
+  // ------------------------------------------------------------------
+  // 提交逻辑
+  // ------------------------------------------------------------------
+  function handleSubmit() {
+    restoreAllPendingDatalists();
+
+    var date = $('date').value;
+    var name = $('name').value.trim();
+    if (!date) { showToast('请填写日期'); $('date').focus(); return; }
+    if (!name) { showToast('请填写演出名称'); $('name').focus(); return; }
+
+    var amounts = {};
+    try {
+      MONEY_FIELDS.forEach(function (f) {
+        var input = $(f.key);
+        var curSel = $(f.curId);
+        var raw = input.value.trim();
+        var cur = curSel ? curSel.value : f.defaultCur;
+        amounts[f.key] = parseAmountInput(raw, cur, rate);
+        amounts[f.key + 'Raw'] = raw;
+        amounts[f.key + 'Cur'] = cur;
+      });
+    } catch (err) {
+      showToast(err.message);
+      return;
+    }
+
+    var rec = {
+      id: editingId != null ? editingId : nextId(),
+      date: date,
+      name: name,
+      artist: $('artist').value.trim(),
+      city: $('city').value.trim(),
+      venue: $('venue').value.trim(),
+      ticketRaw: amounts.ticketRaw,       ticketCur: amounts.ticketCur,       ticket: amounts.ticket,
+      flightRaw: amounts.flightRaw,       flightCur: amounts.flightCur,       flight: amounts.flight,
+      hotelRaw: amounts.hotelRaw,         hotelCur: amounts.hotelCur,         hotel: amounts.hotel,
+      goodsRaw: amounts.goodsRaw,         goodsCur: amounts.goodsCur,         goods: amounts.goods,
+      transportRaw: amounts.transportRaw, transportCur: amounts.transportCur, transport: amounts.transport,
+      foodRaw: amounts.foodRaw,           foodCur: amounts.foodCur,           food: amounts.food,
+      createdAt: new Date().toISOString()
+    };
+
+    if (editingId != null) {
+      var idx = -1;
+      for (var i = 0; i < records.length; i++) {
+        if (records[i].id === editingId) { idx = i; break; }
+      }
+      if (idx >= 0) records[idx] = rec; else records.push(rec);
+      showToast('已保存修改 #' + editingId);
+    } else {
+      records.push(rec);
+      showToast('已添加 #' + rec.id);
+    }
+
+    saveRecords();
+    exitEditMode();
+    render();
+
+    syncRecordOptions(rec);
+  }
+
+  // ------------------------------------------------------------------
+  // 事件绑定
+  // ------------------------------------------------------------------
+  $('submitBtn').addEventListener('click', handleSubmit);
+
+  $('form').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    var t = e.target;
+    if (!t || t.tagName !== 'INPUT') return;
+    if (t.id === 'rateInput') return;
+    if (t.type === 'date') return;
+    e.preventDefault();
+    handleSubmit();
+  });
+
+  $('date').addEventListener('change', function () {
+    applyRateForDate(this.value);
+  });
+
+  $('city').addEventListener('change', refreshDatalists);
+  $('city').addEventListener('input', refreshDatalists);
+
+  $('resetBtn').addEventListener('click', function () {
+    if (editingId != null) exitEditMode();
+    else clearForm();
+  });
+
+  $('cancelEditBtn').addEventListener('click', exitEditMode);
+
+  MONEY_FIELDS.forEach(function (f) {
+    var input = $(f.key);
+    if (input) input.addEventListener('input', updateTotalPreview);
+    var sel = $(f.curId);
+    if (sel) sel.addEventListener('change', updateTotalPreview);
+  });
+
+  $('rateInput').addEventListener('input', function () {
+    var v = parseFloat(this.value);
+    if (isFinite(v) && v > 0) {
+      rate = v;
+      safeSet(RATE_KEY, String(v));
+      updateTotalPreview();
+      var status = $('rateStatus');
+      if (status) { status.textContent = ''; status.classList.remove('error'); }
+    }
+  });
+
+  $('refreshSharedBtn').addEventListener('click', function () {
+    if (!cloudEnabled()) {
+      showToast('尚未配置云端，请填写 SUPABASE_URL / SUPABASE_KEY');
+      return;
+    }
+    loadSharedOptions().then(function () {
+      showToast(sharedConnected
+        ? '已刷新共享选项'
+        : '刷新失败：' + (sharedLastError || '未知错误'));
+    });
+  });
+
+  $('tbody').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    var id = Number(btn.dataset.id);
+    if (btn.dataset.act === 'edit') {
+      resetPendingDelete();
+      startEdit(id);
+    } else if (btn.dataset.act === 'del') {
+      deleteRecord(id, btn);
+    }
+  });
+
+  // ------------------------------------------------------------------
+  // 初始化
+  // ------------------------------------------------------------------
+  captureStaticOptions();
+  DATALIST_INPUT_IDS.forEach(bindDatalistShowAll);
+
+  sharedOptions = loadSharedOptionsCache();
+
+  $('date').value = todayStr();
+  $('rateInput').value = rate;
+  MONEY_FIELDS.forEach(function (f) {
+    var sel = $(f.curId);
+    if (sel) sel.value = f.defaultCur;
+  });
+  updateTotalPreview();
+  render();
+
+  applyRateForDate($('date').value);
+
+  if (cloudEnabled()) {
+    $('refreshSharedBtn').hidden = false;
+    updateSharedStatus();
+    loadSharedOptions();
+    bootstrapLocalOptionsToCloud();
+    if (SHARED_POLL_MS > 0) {
+      setInterval(loadSharedOptions, SHARED_POLL_MS);
+    }
+  } else {
+    updateSharedStatus();
+  }
+
+})();
+</script>
+
+</body>
+</html>
